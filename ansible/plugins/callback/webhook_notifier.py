@@ -58,6 +58,7 @@ class CallbackModule(CallbackBase):
         self.hosts = []
         self.disabled = False
         self.play_vars = {}
+        self._start_sent = False
 
     def set_options(self, task_keys=None, var_options=None, direct=None):
         super(CallbackModule, self).set_options(task_keys=task_keys, var_options=var_options, direct=direct)
@@ -185,14 +186,6 @@ class CallbackModule(CallbackBase):
             self.playbook_path = str(playbook._file_name) if playbook._file_name else "unknown"
             self.playbook_name = os.path.basename(self.playbook_path)
             self.start_time = datetime.datetime.utcnow()
-
-            display.vvv(f"webhook_notifier: Playbook démarré - {self.playbook_name}")
-
-            self._send_webhook(
-                event_type="playbook_start",
-                status="started",
-                message=f"Playbook '{self.playbook_name}' démarré"
-            )
         except Exception as e:
             display.warning(f"webhook_notifier: Erreur dans v2_playbook_on_start: {str(e)}")
 
@@ -285,6 +278,15 @@ class CallbackModule(CallbackBase):
                     self.play_vars[key] = str(extra_vars[key])
 
             display.vvvv(f"webhook_notifier: Variables récupérées: {list(self.play_vars.keys())}")
+
+            if not self._start_sent:
+                self._start_sent = True
+                display.vvv(f"webhook_notifier: Playbook démarré - {self.playbook_name}")
+                self._send_webhook(
+                    event_type="playbook_start",
+                    status="started",
+                    message=f"Playbook '{self.playbook_name}' démarré"
+                )
 
             hosts = raw_vars.get('ansible_play_hosts_all', [])
             if hosts:
