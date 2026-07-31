@@ -112,6 +112,9 @@ class CallbackModule(CallbackBase):
                 "event_type": event_type,
                 "status": status,
                 "message": message,
+                "software_id": self.play_vars.get("software_id", ""),
+                "domain": self.play_vars.get("domain", ""),
+                "task": self.play_vars.get("task", ""),
                 "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
                 "playbook": {
                     "name": self.playbook_name or "unknown",
@@ -274,6 +277,10 @@ class CallbackModule(CallbackBase):
 
             extra_vars = variable_manager.extra_vars or {}
             for key in ['webhook_api_url', 'webhook_user', 'webhook_password']:
+                if key in extra_vars:
+                    self.play_vars[key] = str(extra_vars[key])
+
+            for key in ['software_id', 'domain', 'task']:
                 if key in extra_vars:
                     self.play_vars[key] = str(extra_vars[key])
 

@@ -86,6 +86,7 @@
               software: "{{ event.payload.software }}"
               domain: "{{ event.payload.domain }}"
               confirmation: "{{ event.payload.confirmation }}"
+              software_id: "{{ event.payload.softwareId }}"
 
     - name: saas-image
       condition: event.payload.type == "saas-image"
@@ -107,3 +108,4 @@
               catalog: "{{ event.payload.catalog }}"
               domain: "{{ event.payload.domain }}"
               task: "{{ event.payload.task }}"
+              software_id: "{{ event.payload.softwareId }}"

@@ -232,6 +232,7 @@ export async function POST(request: Request, { params }: Params) {
     catalog: catalog.name,
     domain: item.domain,
     task: parsed.data.action,
+    softwareId: id,
     confirmation: "yes",
   };
 
