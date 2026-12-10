@@ -1,0 +1,9 @@
+---
+freshrss_actions:
+  volumes:
+    - "{{ software_path }}/data:/var/www/FreshRSS/data:rw"
+    - "{{ software_path }}/extensions:/var/www/FreshRSS/extensions:rw"
+    - "{{ software_path }}/var/backup:/var/backup:rw"
+    - "/usr/local/bin/freshrss-backup:/usr/local/bin/freshrss-backup:ro"
+    - "/usr/local/bin/freshrss-restore:/usr/local/bin/freshrss-restore:ro"
+  image: "alpine:latest"

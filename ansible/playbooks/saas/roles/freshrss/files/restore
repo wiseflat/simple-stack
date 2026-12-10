@@ -1,0 +1,111 @@
+#!/bin/sh
+# Strict mode on purpose: a half-applied restore (files without databases, or
+# the reverse) must stop the job instead of reporting success.
+set -eu
+# The restore is a merge: files created after the backup are kept and config
+# files are overwritten while the service runs. Stop the service first for a
+# strict restore.
+# If a database .restore fails under sustained writes ("database is busy"), the
+# script stops: the restore may then be partial (files.tgz already extracted,
+# only some users restored). Stop the service for a strict restore.
+
+ROOT="${FRESHRSS_ROOT:-/var/www/FreshRSS}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backup}"
+
+command -v sqlite3 >/dev/null 2>&1 || apk add --no-cache sqlite
+
+# Runs PRAGMA integrity_check on <db>. Recent SQLite versions also report
+# values whose type does not match the column affinity (FreshRSS stores TEXT in
+# entry.hash, declared BINARY(16)): "TEXT value in entry.hash" and the like.
+# Those lines are not structural corruption and are also reported by the
+# source database, so they are tolerated and summarised in one WARN line.
+# "NULL value in t.c" is a NOT NULL violation and stays fatal, like any other
+# line different from "ok". The pragma stops at 100 errors by default, and one
+# affinity line is emitted per entry row: the limit is lifted so that they
+# cannot hide real errors.
+check_integrity() {
+  ci_db="$1"
+  ci_user="$2"
+  ci_affinity='^(TEXT|INTEGER|REAL|BLOB) value in [^ ]+$'
+  ci_out="$(sqlite3 "${ci_db}" 'PRAGMA integrity_check(2147483647);')"
+  ci_warn="$(printf '%s\n' "${ci_out}" | grep -E "${ci_affinity}" || true)"
+  ci_bad="$(printf '%s\n' "${ci_out}" | grep -Ev "${ci_affinity}" | grep -vx 'ok' | grep -v '^$' || true)"
+  if [ -n "${ci_warn}" ]; then
+    ci_count="$(printf '%s\n' "${ci_warn}" | wc -l)"
+    ci_first="$(printf '%s\n' "${ci_warn}" | head -n 1)"
+    echo "WARN ${ci_user}: ${ci_count} affinity notice(s), e.g. ${ci_first}" >&2
+  fi
+  if [ -n "${ci_bad}" ]; then
+    echo "Integrity check failed for user ${ci_user}: ${ci_bad}" >&2
+    exit 1
+  fi
+}
+
+# Owner of restored files: explicit override first, then the owner of a file
+# the application itself created (read before extraction, since the archive may
+# overwrite it), then www-data (33) as the Debian-based freshrss image uses.
+# The data directory itself is never probed: the deployment recreates it as
+# root. A root owner is not trusted either.
+probe=""
+if [ -e "${ROOT}/data/config.php" ]; then
+  probe="${ROOT}/data/config.php"
+else
+  for candidate in "${ROOT}"/data/users/*/db.sqlite; do
+    if [ -e "${candidate}" ]; then
+      probe="${candidate}"
+      break
+    fi
+  done
+  if [ -z "${probe}" ]; then
+    for candidate in "${ROOT}"/data/users/*; do
+      if [ -d "${candidate}" ]; then
+        probe="${candidate}"
+        break
+      fi
+    done
+  fi
+fi
+
+current_owner="33:33"
+if [ -n "${probe}" ]; then
+  current_owner="$(stat -c '%u:%g' "${probe}")"
+  if [ "${current_owner}" = "0:0" ]; then
+    echo "Owner of ${probe} is root, not trusted: falling back to 33:33" >&2
+    current_owner="33:33"
+  fi
+fi
+WEB_UID="${FRESHRSS_UID:-${current_owner%%:*}}"
+WEB_GID="${FRESHRSS_GID:-${current_owner##*:}}"
+
+if [ ! -f "${BACKUP_DIR}/files.tgz" ]; then
+  echo "Missing ${BACKUP_DIR}/files.tgz" >&2
+  exit 1
+fi
+
+found=0
+for copy in "${BACKUP_DIR}"/*.sqlite; do
+  [ -f "${copy}" ] && found=$((found + 1))
+done
+if [ "${found}" -eq 0 ]; then
+  echo "No *.sqlite database found in ${BACKUP_DIR}" >&2
+  exit 1
+fi
+
+echo "Decompress data and extensions..."
+tar -xzf "${BACKUP_DIR}/files.tgz" -C "${ROOT}"
+
+echo "Restore SQLite databases..."
+for copy in "${BACKUP_DIR}"/*.sqlite; do
+  user="$(basename "${copy}" .sqlite)"
+  dir="${ROOT}/data/users/${user}"
+  mkdir -p "${dir}"
+  # Restore through the SQLite API (counterpart of .backup): it takes the
+  # database lock, so connections held by the running service stay valid.
+  sqlite3 "${dir}/db.sqlite" ".restore '${copy}'"
+
+  check_integrity "${dir}/db.sqlite" "${user}"
+  echo "  ${user}: restored"
+done
+
+echo "Fix ownership..."
+chown -R "${WEB_UID}:${WEB_GID}" "${ROOT}/data" "${ROOT}/extensions"

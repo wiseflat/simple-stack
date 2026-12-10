@@ -1,0 +1,63 @@
+#!/bin/sh
+# Strict mode on purpose: a silently skipped database copy would produce a
+# backup that looks valid but cannot restore the feeds, so any failure must
+# abort the job before the export step uploads it.
+set -eu
+
+ROOT="${FRESHRSS_ROOT:-/var/www/FreshRSS}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backup}"
+
+command -v sqlite3 >/dev/null 2>&1 || apk add --no-cache sqlite
+
+# Runs PRAGMA integrity_check on <db>. Recent SQLite versions also report
+# values whose type does not match the column affinity (FreshRSS stores TEXT in
+# entry.hash, declared BINARY(16)): "TEXT value in entry.hash" and the like.
+# Those lines are not structural corruption and are also reported by the
+# source database, so they are tolerated and summarised in one WARN line.
+# "NULL value in t.c" is a NOT NULL violation and stays fatal, like any other
+# line different from "ok". The pragma stops at 100 errors by default, and one
+# affinity line is emitted per entry row: the limit is lifted so that they
+# cannot hide real errors.
+check_integrity() {
+  ci_db="$1"
+  ci_user="$2"
+  ci_affinity='^(TEXT|INTEGER|REAL|BLOB) value in [^ ]+$'
+  ci_out="$(sqlite3 "${ci_db}" 'PRAGMA integrity_check(2147483647);')"
+  ci_warn="$(printf '%s\n' "${ci_out}" | grep -E "${ci_affinity}" || true)"
+  ci_bad="$(printf '%s\n' "${ci_out}" | grep -Ev "${ci_affinity}" | grep -vx 'ok' | grep -v '^$' || true)"
+  if [ -n "${ci_warn}" ]; then
+    ci_count="$(printf '%s\n' "${ci_warn}" | wc -l)"
+    ci_first="$(printf '%s\n' "${ci_warn}" | head -n 1)"
+    echo "WARN ${ci_user}: ${ci_count} affinity notice(s), e.g. ${ci_first}" >&2
+  fi
+  if [ -n "${ci_bad}" ]; then
+    echo "Integrity check failed for user ${ci_user}: ${ci_bad}" >&2
+    exit 1
+  fi
+}
+
+echo "Backup SQLite databases..."
+found=0
+for db in "${ROOT}"/data/users/*/db.sqlite; do
+  [ -f "${db}" ] || continue
+  user="$(basename "$(dirname "${db}")")"
+  copy="${BACKUP_DIR}/${user}.sqlite"
+
+  # Online backup API: consistent copy even while the cron writes.
+  sqlite3 "${db}" ".backup '${copy}'"
+
+  check_integrity "${copy}" "${user}"
+  echo "  ${user}: ok"
+  found=$((found + 1))
+done
+
+if [ "${found}" -eq 0 ]; then
+  echo "No FreshRSS user database found in ${ROOT}/data/users/*/db.sqlite" >&2
+  exit 1
+fi
+
+echo "Compress data and extensions..."
+tar -czf "${BACKUP_DIR}/files.tgz" -C "${ROOT}" \
+  --exclude='data/users/*/db.sqlite*' \
+  --exclude='data/cache' \
+  data extensions

@@ -9,6 +9,18 @@
   loop:
     - "{{ software_path }}/data"
     - "{{ software_path }}/extensions"
+    - "{{ software_path }}/var/backup"
+
+- name: Copy script to operate software
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/bin/freshrss-{{ item }}"
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - backup
+    - restore
 
 - name: Copy nomad job to destination
   ansible.builtin.template:
@@ -22,3 +34,16 @@
   ansible.builtin.include_role:
     name: nomad
     tasks_from: job_start.yml
+
+- name: Include actions variables
+  ansible.builtin.include_vars: actions.yml
+
+- name: Run nomad job periodic
+  ansible.builtin.include_role:
+    name: nomad
+    tasks_from: job_action.yml
+  vars:
+    operation: backup
+    job_name: "{{ domain }}-periodic"
+    periodic: true
+    actions: "{{ freshrss_actions }}"
