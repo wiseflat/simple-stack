@@ -49,14 +49,14 @@ job "{{ domain }}" {
       }
 
       config {
-        image = "ghcr.io/wiseflat/simple-stack-ansible:v{{ catalogs.simplestack_ui.version }}"
+        image = "ghcr.io/wiseflat/simple-stack-ansible:{{ catalogs.simplestack_ui.version }}"
         ports = ["http"]
         volumes = [
           "/root/.ssh:/root/.ssh:ro"
         ]
         work_dir = "/ansible"
         command = "ansible-rulebook"
-        args =  ["-r", "rulebook.yml", "-i", "inventory.py", "-vvv"]
+        args =  ["-r", "rulebook.yml", "-i", "inventory.py", "-v"]
       }
 
       resources {
