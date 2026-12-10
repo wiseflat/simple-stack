@@ -62,6 +62,10 @@ job "{{ domain }}" {
 
       config {
         image = "{{ docker_private_registry.url }}/caddy:{{ catalogs.caddy.version }}"
+        volumes = [
+          "{{ software_path }}/data:/data:rw",
+          "{{ software_path }}/var/backup:/var/backup:rw"
+        ]
         ports = ["caddy", "metrics"]
         command = "caddy"
         args  = [
