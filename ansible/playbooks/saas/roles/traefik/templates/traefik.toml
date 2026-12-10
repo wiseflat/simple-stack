@@ -10,14 +10,31 @@
   [entryPoints.http]
     address = ":80"
     [entryPoints.http.http]
+      aliasHeadersStrategy = "delete"
       [entryPoints.http.http.redirections]
         [entryPoints.http.http.redirections.entrypoint]
           to = "https"
           scheme = "https"
+      [entryPoints.http.http.encodedCharacters]
+{% for key, value in (traefik_encoded_characters | combine(traefik_encoded_characters_overrides | default({}, true))).items() %}
+        {{ key }} = {{ value | bool | lower }}
+{% endfor %}
   [entryPoints.metrics]
     address = ":8081"
+    [entryPoints.metrics.http]
+      aliasHeadersStrategy = "delete"
+      [entryPoints.metrics.http.encodedCharacters]
+{% for key, value in (traefik_encoded_characters | combine(traefik_encoded_characters_overrides | default({}, true))).items() %}
+        {{ key }} = {{ value | bool | lower }}
+{% endfor %}
   [entryPoints.https]
     address = ":443"
+    [entryPoints.https.http]
+      aliasHeadersStrategy = "delete"
+      [entryPoints.https.http.encodedCharacters]
+{% for key, value in (traefik_encoded_characters | combine(traefik_encoded_characters_overrides | default({}, true))).items() %}
+        {{ key }} = {{ value | bool | lower }}
+{% endfor %}
 
 [serversTransport]
   insecureSkipVerify = true
