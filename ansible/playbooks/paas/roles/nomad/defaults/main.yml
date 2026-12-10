@@ -102,7 +102,7 @@ nomad_servers_advertise_address: "\
 
 nomad_server_retry_max: 0
 nomad_server_retry_join: false
-nomad_serer_retry_interval: 30s
+nomad_server_retry_interval: 30s
 nomad_server_rejoin_after_leave: true
 
 nomad_server_enabled_schedulers:

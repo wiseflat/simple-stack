@@ -5,21 +5,19 @@ server {
 
     data_dir = "{{ nomad_data_dir_server }}"
 
-    {% if nomad_server_retry_join -%}
+{% if nomad_mode != 'single' %}
+    server_join {
         retry_join = [
             {%- set comma = joiner(",") -%}
             {% for server in nomad_servers_advertise_address -%}
                 {{ comma() }}"{{ server }}"
             {%- endfor -%} ]
+{% if nomad_server_retry_join %}
         retry_max = {{ nomad_server_retry_max }}
-        retry_interval = "{{ nomad_serer_retry_interval }}"
-    {% else -%}
-        start_join = [
-            {%- set comma = joiner(",") -%}
-            {% for server in nomad_servers_advertise_address -%}
-                {{ comma() }}"{{ server }}"
-            {%- endfor -%} ]
-    {%- endif %}
+        retry_interval = "{{ nomad_server_retry_interval }}"
+{% endif %}
+    }
+{% endif %}
 
     rejoin_after_leave = {{ nomad_server_rejoin_after_leave | lower }}
 
