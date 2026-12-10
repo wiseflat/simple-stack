@@ -1,2 +1,6 @@
 ---
-latest_version: "{{ (lookup('url', 'https://api.github.com/repos/' + image.upstream.user + '/' + image.upstream.repo + '/releases/latest', headers={'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + lookup('ansible.builtin.env', 'GITHUB_API_TOKEN') }) | from_json).get('tag_name') | replace('v', '') }}"
+# Ce package container n'est PAS taggé en semver : la CI ne publie que des tags
+# `sha-<shortsha>` (type=sha de docker/metadata-action) + signatures cosign `.sig`.
+# On suit donc le dernier build : tag `sha-<shortsha>` le plus récent.
+# L'API GitHub renvoie les versions du plus récent au plus ancien -> `first`.
+latest_version: "{{ (lookup('url', 'https://api.github.com/users/' + image.upstream.user + '/packages/container/simple-stack-ui-next/versions', headers={'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + lookup('ansible.builtin.env', 'GITHUB_API_TOKEN') }) | from_json | map(attribute='metadata.container.tags') | flatten | select('match', '^sha-[0-9a-f]+$') | first) }}"

@@ -22,7 +22,7 @@ job "{{ domain }}" {
 
     network {
       port "http" {
-        to = 8000
+        to = 3000
       }
     }
 
@@ -39,17 +39,23 @@ job "{{ domain }}" {
       driver = "docker"
 
       env {
-        AUTH_SECRET = "{{ lookup('simple-stack-ui', type='secret', key=domain, subkey='auth_secret', missing='error') }}"
-        AUTH_COOKIE = "{{ lookup('simple-stack-ui', type='secret', key=domain, subkey='auth_cookie', missing='error') }}"
+        NODE_ENV = "production"
+        PORT = "3000"
+        HOSTNAME = "0.0.0.0"
+        NEXTAUTH_URL = "https://{{ domain }}"
+        NEXTAUTH_SECRET = "{{ lookup('simple-stack-ui', type='secret', key=domain, subkey='NEXTAUTH_SECRET', missing='error') }}"
+        AUTH_SECRET = "{{ lookup('simple-stack-ui', type='secret', key=domain, subkey='NEXTAUTH_SECRET', missing='error') }}"
+        AUTH_TRUST_HOST = "true"
+        DATABASE_URL = "/app/data/simple-stack.db"
       }
 
-      user = "nodejs"
+      user = "nextjs"
 
       config {
-        image = "ghcr.io/wiseflat/simple-stack-ui:v{{ catalogs.simplestack_ui.version }}"
+        image = "ghcr.io/wiseflat/simple-stack-ui-next:{{ catalogs.simplestack_ui.version }}"
         ports = ["http"]
         volumes =  [
-          "{{ software_path }}/databases:/www/databases:rw"
+          "{{ software_path }}/app/data:/app/data:rw"
         ]
       }
 
