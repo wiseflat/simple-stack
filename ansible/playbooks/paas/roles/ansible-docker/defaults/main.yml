@@ -4,6 +4,9 @@ firewall: true
 
 docker_gateway_ip: 172.17.0.1
 
+# Override when the distribution suite is not (or no longer) published by Docker (e.g. noble for an end-of-life or not yet supported Ubuntu release)
+docker_apt_suite: "{{ ansible_facts['distribution_release'] | lower }}"
+
 docker_tls_configuration: false
 docker_tcp_listen_address: "127.0.0.1"
 docker_tcp_listen_port: 2376
