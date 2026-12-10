@@ -3,6 +3,7 @@ ansible-rulebook
 ansible-lint
 jmespath
 passlib
-bcrypt
+# passlib 1.7.4 is incompatible with bcrypt>=5 (its backend self-test hashes a >72-byte secret)
+bcrypt<5
 pre-commit
 requests
