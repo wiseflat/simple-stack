@@ -24,6 +24,3 @@
 
 - name: "Nomad | Install Nomad Auto Eligibility Node"
   ansible.builtin.include_tasks: "07_autoeligibility.yml"
-
-- name: "Nomad | Change SystemD configuration"
-  ansible.builtin.include_tasks: "08_systemd_tuning.yml"

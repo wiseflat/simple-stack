@@ -69,6 +69,30 @@
   notify: Nomad_restart
   when: nomad_node_role in ['client', 'both']
 
+- name: "Nomad Configuration | Create systemd override directory"
+  ansible.builtin.file:
+    path: "/etc/systemd/system/nomad.service.d"
+    state: directory
+    mode: '0755'
+    owner: "root"
+    group: "root"
+
+# Passe minimale avant le flush : sans ExecStartPost/ExecStop (donc sans token,
+# qui n'existe pas encore sur une installation neuve), mais le restart ne doit
+# plus rejouer un ancien ExecStartPost défaillant.
+# Le daemon-reload est couvert par Nomad_restart (daemon_reload: true) ; le
+# notify Systemd_reload couvre le cas où Nomad_restart n'est pas déclenché.
+- name: "Nomad Configuration | Template for systemd override (minimal)"
+  ansible.builtin.template:
+    src: "override.conf.j2"
+    dest: "/etc/systemd/system/nomad.service.d/override.conf"
+    owner: "root"
+    group: "root"
+    mode: '0644'
+  vars:
+    nomad_override_eligibility: false
+  notify: Systemd_reload
+
 - name: "Nomad | Configuration | Flush handlers"
   ansible.builtin.meta: flush_handlers
 
@@ -100,6 +124,20 @@
     - name: "Nomad Install | Set Nomad management token and insert in UI"
       ansible.builtin.set_fact:
         nomad_management_token: "{{ lookup('simple-stack-ui', type='secret', key=nomad_primary_master_node | default(inventory_hostname), subkey='nomad_management_token', missing='create', userpass=nomad_management_token_result.json.SecretID) }}"
+
+# Passe complète : le token de gestion existe ici (lu ou créé par le bootstrap
+# ci-dessus ; sur un nœud client seul il est déjà stocké par le primary).
+# Pris en compte au prochain démarrage/arrêt du service, sans restart.
+- name: "Nomad Configuration | Template for systemd override (eligibility)"
+  ansible.builtin.template:
+    src: "override.conf.j2"
+    dest: "/etc/systemd/system/nomad.service.d/override.conf"
+    owner: "root"
+    group: "root"
+    mode: '0644'
+  vars:
+    nomad_override_eligibility: true
+  notify: Systemd_reload
 
 - name: "Nomad Configuration | Enable MemoryOversubscription"
   ansible.builtin.uri:
