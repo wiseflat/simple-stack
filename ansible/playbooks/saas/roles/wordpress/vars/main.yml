@@ -5,10 +5,10 @@ image:
   upstream:
     source: apk
     repository: community
-    package: php84-fpm
+    package: php85-fpm
   labels:
-    version: 84
-    conf: /etc/php84
+    version: 85
+    conf: /etc/php85
   name: wordpress
   origin: alpine:latest
   dependances:

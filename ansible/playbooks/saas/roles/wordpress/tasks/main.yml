@@ -78,15 +78,6 @@
   ansible.builtin.include_role:
     name: nomad
     tasks_from: job_start.yml
-  when: not stat_result.stat.exists
-
-- name: Restart nomad job
-  ansible.builtin.include_role:
-    name: nomad
-    tasks_from: job_restart.yml
-  when:
-    - stat_result.stat.exists
-    - nginx_config.changed or phpfpm_config.changed
 
 - name: Include actions variables
   ansible.builtin.include_vars: actions.yml
