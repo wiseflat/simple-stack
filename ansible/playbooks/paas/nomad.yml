@@ -1,20 +1,20 @@
 ---
-- name: Create CA TLS
-  any_errors_fatal: true
-  hosts: localhost
-  gather_facts: false
-  strategy: linear
-  become: false
-  tasks:
-    - name: "Create TLS CA"
-      ansible.builtin.include_role:
-        name: certificate
-        tasks_from: ca
-
 - name: Install nomad
   any_errors_fatal: true
   hosts: "{{ hosts_limit | default('infrastructure') }}"
   gather_facts: true
   become: true
+  pre_tasks:
+    # La CA est créée sur le contrôleur, depuis le play ciblant les hôtes : un play
+    # `hosts: localhost` séparé est sauté dès que localhost sort de la limite d'hôtes.
+    - name: "Create TLS CA"
+      ansible.builtin.include_role:
+        name: certificate
+        tasks_from: ca
+        apply:
+          delegate_to: localhost
+          run_once: true
+          become: false
+      run_once: true
   roles:
     - nomad
