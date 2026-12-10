@@ -14,6 +14,9 @@ nomad_timezone: "Europe/Paris"
 
 nomad_group: simplestack
 
+# Override when the distribution suite is no longer published/signed by HashiCorp (e.g. noble for an end-of-life Ubuntu release)
+nomad_apt_suite: "{{ ansible_facts['distribution_release'] | lower }}"
+
 # Configuration
 nomad_dc_name: dc1
 

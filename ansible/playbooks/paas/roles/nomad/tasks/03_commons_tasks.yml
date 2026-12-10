@@ -17,7 +17,7 @@
     types: [deb]
     uris: "https://apt.releases.hashicorp.com"
     signed_by: "https://apt.releases.hashicorp.com/gpg"
-    suites: ["{{ ansible_distribution_release | lower }}"]
+    suites: ["{{ nomad_apt_suite }}"]
     components: [main]
     state: present
     enabled: true
